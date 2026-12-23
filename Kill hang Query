@@ -1,0 +1,47 @@
+
+SELECT s.inst_id, s.sid, s.serial#, s.username, s.osuser, s.machine,
+       s.status, s.sql_id,
+       s.last_call_et AS running_sec,
+       s.event, s.blocking_session,
+       q.sql_text
+FROM   gv$session s
+LEFT JOIN gv$sql q
+       ON  q.inst_id = s.inst_id
+       AND q.sql_id = s.sql_id
+       AND q.child_number = s.sql_child_number
+WHERE  s.username = 'YOUSSRY'
+ORDER  BY s.status, s.last_call_et DESC;
+
+**ACTIVE: A query is running right now, and running_sec shows how many seconds it has been running.
+**INACTIVE: The session is open but not executing anything. This means the query has either finished or stopped,
+or it has returned results and the client tool is waiting to fetch the rest.
+
+**blocking_session has a value: The query is waiting for a lock held by that session.
+**No rows returned: There are no open sessions for this user.
+
+--If you want to stop only the query and keep the session open ( kill query )
+ALTER SYSTEM CANCEL SQL 'sid, serial#, @inst_id';
+
+--If you want to terminate the whole session (kill session )
+ALTER SYSTEM KILL SESSION 'sid,serial#,@inst_id' IMMEDIATE;
+
+--Killing the session rolls back any uncommitted changes. If it was running a large DML operation, the rollback may take a long time. You can monitor it with:
+SELECT s.sid, t.used_urec, t.used_ublk
+FROM   gv$transaction t
+JOIN   gv$session s ON s.taddr = t.addr AND s.inst_id = t.inst_id
+WHERE  s.username = 'SCHEMA_NAME';
+
+**If used_urec is decreasing, the rollback is progressing.
+
+
+--If the session stays in KILLED status and doesn't go away, get its OS process ID (you can run this before or after the kill):
+SELECT p.spid
+FROM   gv$session s
+JOIN   gv$process p ON p.inst_id = s.inst_id
+       AND p.addr IN (s.paddr, s.creator_addr)
+WHERE  s.sid = 145 AND s.inst_id = 1;
+
+--Then, on the Linux server hosting that same instance, run:
+kill -9 <spid>
+
+Use this only as a **last resort**, and make sure the spid doesn't belong to a background process or a shared server.
