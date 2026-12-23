@@ -1,0 +1,19 @@
+-- Retrieve the latest database shutdown and startup events from the Oracle Alert Log.
+ SELECT TO_CHAR(
+         ORIGINATING_TIMESTAMP,
+         'DD-MON-YYYY HH24:MI:SS'
+       ) EVENT_TIME,
+       MESSAGE_TEXT
+FROM V$DIAG_ALERT_EXT
+WHERE MESSAGE_TEXT LIKE '%Shutting down ORACLE instance%'
+   OR MESSAGE_TEXT LIKE '%Instance shutdown complete%'
+   OR MESSAGE_TEXT LIKE '%Starting ORACLE instance%'
+ORDER BY ORIGINATING_TIMESTAMP DESC
+FETCH FIRST 30 ROWS ONLY;
+
+-- Display the current Oracle instance status and its last startup time.
+SELECT INSTANCE_NAME,
+       STATUS,
+       STARTUP_TIME,
+       DATABASE_STATUS
+FROM V$INSTANCE;
